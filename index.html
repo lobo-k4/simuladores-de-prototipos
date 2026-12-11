@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f8fc">
+    <title>Agua Clara | Simulador de purificación</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="vendor/three.min.js" defer></script>
+    <script src="vendor/OrbitControls.js" defer></script>
+    <script src="water3d.js" defer></script>
+    <script src="script.js" defer></script>
+    <script src="integral3d.js" defer></script>
+    <script src="integral.js" defer></script>
+    <script src="industrial3d.js" defer></script>
+    <script src="industrial.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Agua Clara, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><path d="M20 3C15 12 7 19 7 26a13 13 0 0 0 26 0C33 19 25 12 20 3Z"/><path class="drop-shine" d="M13 25c0-3 2-6 4-9"/></svg>
+        </span>
+        <span>AGUA<span class="brand-light">CLARA</span></span>
+      </a>
+      <span class="topbar-note"><span class="live-dot"></span> Simulador educativo</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="intro-copy">
+          <p class="eyebrow">TRATAMIENTO COMUNITARIO</p>
+          <h1>Del agua cruda<br>al <span>agua tratada.</span></h1>
+          <p class="intro-description">Explora las etapas de un sistema de purificación y observa cómo avanza el proceso.</p>
+        </div>
+        <div class="intro-art" aria-hidden="true">
+          <div class="sun"></div>
+          <div class="art-hill hill-back"></div>
+          <div class="art-hill hill-front"></div>
+          <div class="art-water"></div>
+          <div class="art-drop">
+            <svg viewBox="0 0 80 100"><path d="M40 4C29 24 10 43 10 63a30 30 0 0 0 60 0C70 43 51 24 40 4Z"/><path class="art-shine" d="M27 58c1-8 6-14 12-19"/></svg>
+          </div>
+          <span class="art-caption">CADA ETAPA<br>CUENTA</span>
+        </div>
+      </section>
+
+      <section class="simulator" aria-labelledby="simulator-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PANEL DE CONTROL</p>
+            <h2 id="simulator-title">Simula el proceso</h2>
+          </div>
+          <div class="system-status" id="system-status" role="status">
+            <span class="status-indicator"></span>
+            <span id="status-text">Listo para iniciar</span>
+          </div>
+        </div>
+
+        <div class="simulator-grid">
+          <aside class="control-panel">
+            <h3>Parámetros de entrada</h3>
+            <p class="panel-hint">Ajusta el escenario antes de iniciar la simulación.</p>
+
+            <label class="control-label" for="turbidity">
+              <span>Turbidez inicial</span>
+              <output id="turbidity-value" for="turbidity">28 NTU</output>
+            </label>
+            <input id="turbidity" type="range" min="5" max="100" value="28">
+            <div class="range-ends"><span>5 NTU</span><span>100 NTU</span></div>
+
+            <label class="control-label flow-label" for="flow">
+              <span>Caudal de entrada</span>
+              <output id="flow-value" for="flow">1.5 L/min</output>
+            </label>
+            <input id="flow" type="range" min="0.5" max="3" value="1.5" step="0.1">
+            <div class="range-ends"><span>0.5 L/min</span><span>3 L/min</span></div>
+
+            <div class="control-actions">
+              <button class="button button-primary" id="start-button" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
+                Iniciar simulación
+              </button>
+              <button class="button button-secondary" id="reset-button" type="button" disabled>Reiniciar</button>
+            </div>
+            <p class="control-footnote">Los parámetros solo modifican esta demostración visual.</p>
+          </aside>
+
+          <div class="process-area">
+            <div class="process-topline">
+              <div>
+                <span class="process-kicker">RECORRIDO DEL AGUA</span>
+                <p id="process-message">Inicia para ver avanzar el agua por cada etapa.</p>
+              </div>
+              <span class="stage-counter" id="stage-counter">0 <span>/ 5 etapas</span></span>
+            </div>
+
+            <div class="machine-scroll">
+              <div class="process-track" id="process-track" aria-label="Etapas del sistema de purificación en 3D">
+                <div class="diagram-stage-wrap" id="diagram-stage-wrap">
+                  <div class="water-3d-canvas" id="water-3d-canvas" role="img" aria-label="Modelo 3D interactivo del sistema de purificación de agua"></div>
+                  <div class="diagram-labels" id="diagram-labels" aria-hidden="true"></div>
+                  <div class="diagram-hud">
+                    <span class="hud-badge">3D interactivo · Arrastra para rotar · Zoom con rueda</span>
+                    <div class="hud-actions">
+                      <button type="button" class="hud-btn" id="btn-3d-reset" title="Volver a vista general">Vista general</button>
+                      <button type="button" class="hud-btn" id="btn-3d-autofocus" aria-pressed="false" title="Seguir etapa activa en 3D">Auto-enfoque</button>
+                      <button type="button" class="hud-btn is-on" id="btn-3d-labels" aria-pressed="true" title="Mostrar u ocultar etiquetas">Etiquetas</button>
+                    </div>
+                  </div>
+                  <img
+                    class="diagram-scene diagram-fallback"
+                    src="assets/recorrido-agua.jpg"
+                    alt="Recorrido del agua: Agua cruda, Filtro Multicapa con fibra de coco, Cloración, Tanque tipo horno y Tanque de almacenamiento"
+                  >
+                  <svg class="pipe-network" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="water-flow" pathLength="1000" d="M0 5H1000"/>
+                  </svg>
+                </div>
+
+                <div class="stages-strip">
+                  <article class="stage" data-stage="0" role="button" tabindex="0" title="Enfocar Agua cruda en 3D">
+                    <span class="stage-number">01</span>
+                    <h3>Agua cruda</h3>
+                    <span class="stage-state">Pendiente</span>
+                  </article>
+                  <article class="stage" data-stage="1" role="button" tabindex="0" title="Enfocar Filtro multicapa en 3D">
+                    <span class="stage-number">02</span>
+                    <h3>Filtro multicapa</h3>
+                    <span class="stage-state">Pendiente</span>
+                  </article>
+                  <article class="stage" data-stage="2" role="button" tabindex="0" title="Enfocar Cloración en 3D">
+                    <span class="stage-number">03</span>
+                    <h3>Cloración</h3>
+                    <span class="stage-state">Pendiente</span>
+                  </article>
+                  <article class="stage" data-stage="3" role="button" tabindex="0" title="Enfocar Tanque tipo horno en 3D">
+                    <span class="stage-number">04</span>
+                    <h3>Tanque tipo horno</h3>
+                    <span class="stage-state">Pendiente</span>
+                  </article>
+                  <article class="stage" data-stage="4" role="button" tabindex="0" title="Enfocar Almacenamiento en 3D">
+                    <span class="stage-number">05</span>
+                    <h3>Almacenamiento</h3>
+                    <span class="stage-state">Pendiente</span>
+                  </article>
+                </div>
+              </div>
+            </div>
+
+            <div class="process-footer">
+              <div class="progress-label"><span>Progreso del recorrido</span><span id="progress-value">0%</span></div>
+              <div class="progress-track" role="progressbar" aria-label="Progreso de la simulación" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span id="progress-bar"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bottom-grid" aria-label="Información del sistema">
+        <article class="info-card">
+          <span class="info-icon blue-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M16 3C12 10 6 16 6 21a10 10 0 0 0 20 0c0-5-6-11-10-18Z"/></svg>
+          </span>
+          <div><h3>¿Cómo funciona?</h3><p>El agua recorre varias etapas que ayudan a reducir partículas y microorganismos.</p></div>
+        </article>
+        <article class="info-card note-card">
+          <span class="info-icon green-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M16 3 27 7v8c0 7-5 12-11 15C10 27 5 22 5 15V7l11-4Z"/><path d="m11 16 3 3 7-7"/></svg>
+          </span>
+          <div><h3>Modelo educativo</h3><p>Esta simulación es ilustrativa. No mide ni garantiza la potabilidad del agua.</p></div>
+        </article>
+      </section>
+
+      <section class="simulator integral-simulator" id="integral-simulator" aria-labelledby="integral-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SISTEMA EN CASA Y RIEGO</p>
+            <h2 id="integral-title">Un sistema integral de purificación de agua</h2>
+          </div>
+          <div class="integral-header-controls">
+            <div class="integral-action-bar">
+              <button class="button button-primary" id="integral-start-button" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
+                Iniciar simulación
+              </button>
+              <button class="button button-secondary" id="integral-reset-button" type="button" disabled>Reiniciar</button>
+            </div>
+            <div class="system-status" id="integral-status" role="status">
+              <span class="status-indicator"></span>
+              <span id="integral-status-text">Listo para iniciar</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="process-area integral-process-area">
+          <div class="process-topline">
+            <div>
+              <span class="process-kicker">SISTEMA INTEGRAL DE PURIFICACIÓN 3D</span>
+              <p id="integral-process-message">Inicia para seguir el flujo desde el río hasta la casa y el riego.</p>
+            </div>
+            <span class="stage-counter" id="integral-stage-counter">0 <span>/ 9 etapas</span></span>
+          </div>
+
+          <div class="machine-scroll">
+            <div class="process-track integral-track" id="integral-process-track" aria-label="Sistema integral de purificación en 3D">
+              <div class="diagram-stage-wrap integral-stage-wrap" id="integral-stage-wrap">
+                <div class="water-3d-canvas" id="integral-3d-canvas" role="img" aria-label="Modelo 3D interactivo del sistema integral de purificación de agua"></div>
+                <div class="diagram-labels" id="integral-labels" aria-hidden="true"></div>
+                <div class="diagram-hud">
+                  <span class="hud-badge">3D interactivo · Arrastra para rotar · Zoom con rueda</span>
+                  <div class="hud-actions">
+                    <button type="button" class="hud-btn" id="integral-btn-reset" title="Volver a vista general">Vista general</button>
+                    <button type="button" class="hud-btn" id="integral-btn-autofocus" aria-pressed="false" title="Seguir etapa activa en 3D">Auto-enfoque</button>
+                    <button type="button" class="hud-btn is-on" id="integral-btn-labels" aria-pressed="true" title="Mostrar u ocultar etiquetas">Etiquetas</button>
+                  </div>
+                </div>
+                <svg class="pipe-network" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                  <path class="water-flow integral-water-flow" pathLength="1000" d="M0 5H1000"/>
+                </svg>
+              </div>
+
+              <div class="stages-strip integral-stages-strip">
+                <article class="stage integral-stage" data-stage="0" role="button" tabindex="0" title="Enfocar Río y rejilla en 3D">
+                  <span class="stage-number">01</span>
+                  <h3>Río y rejilla</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="1" role="button" tabindex="0" title="Enfocar Grava y arena en 3D">
+                  <span class="stage-number">02</span>
+                  <h3>Grava y arena</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="2" role="button" tabindex="0" title="Enfocar Fibra de coco en 3D">
+                  <span class="stage-number">03</span>
+                  <h3>Fibra de coco</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="3" role="button" tabindex="0" title="Enfocar Carbón y algodón en 3D">
+                  <span class="stage-number">04</span>
+                  <h3>Carbón y algodón</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="4" role="button" tabindex="0" title="Enfocar Cloración en 3D">
+                  <span class="stage-number">05</span>
+                  <h3>Cloración</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="5" role="button" tabindex="0" title="Enfocar Horno térmico en 3D">
+                  <span class="stage-number">06</span>
+                  <h3>Horno térmico</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="6" role="button" tabindex="0" title="Enfocar Enfriamiento en 3D">
+                  <span class="stage-number">07</span>
+                  <h3>Enfriamiento</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="7" role="button" tabindex="0" title="Enfocar Almacenamiento en 3D">
+                  <span class="stage-number">08</span>
+                  <h3>Almacenamiento</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage integral-stage" data-stage="8" role="button" tabindex="0" title="Enfocar Casa y riego en 3D">
+                  <span class="stage-number">09</span>
+                  <h3>Hogar y riego</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="process-footer">
+            <div class="progress-label"><span>Progreso del recorrido</span><span id="integral-progress-value">0%</span></div>
+            <div class="progress-track integral-progress-track" role="progressbar" aria-label="Progreso de la simulación integral" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="integral-progress-bar"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="integral-measurements" aria-label="Mediciones, costos y parámetros del sistema integral">
+          <div class="measure-card">
+            <h3>Registro de pruebas de laboratorio</h3>
+            <div class="lab-grid">
+              <div class="measure-field">
+                <label for="lab-turbidity-in">Turbidez inicial (NTU)</label>
+                <input id="lab-turbidity-in" type="number" min="0" step="0.1" value="45" placeholder="Ej. 45">
+              </div>
+              <div class="measure-field">
+                <label for="lab-turbidity-out">Turbidez final (NTU)</label>
+                <input id="lab-turbidity-out" type="number" min="0" step="0.1" placeholder="Ej. 1.2">
+              </div>
+              <div class="measure-field">
+                <label for="lab-ph-in">pH inicial</label>
+                <input id="lab-ph-in" type="number" min="0" max="14" step="0.1" placeholder="Ej. 6.8">
+              </div>
+              <div class="measure-field">
+                <label for="lab-ph-out">pH final</label>
+                <input id="lab-ph-out" type="number" min="0" max="14" step="0.1" placeholder="Ej. 7.2">
+              </div>
+              <div class="measure-field">
+                <label for="lab-cond-in">Conductividad inicial (µS/cm)</label>
+                <input id="lab-cond-in" type="number" min="0" step="1" placeholder="Ej. 420">
+              </div>
+              <div class="measure-field">
+                <label for="lab-cond-out">Conductividad final (µS/cm)</label>
+                <input id="lab-cond-out" type="number" min="0" step="1" placeholder="Ej. 285">
+              </div>
+              <div class="measure-field">
+                <label for="lab-color-in">Color inicial</label>
+                <input id="lab-color-in" type="text" placeholder="Ej. Turbio">
+              </div>
+              <div class="measure-field">
+                <label for="lab-color-out">Color final</label>
+                <input id="lab-color-out" type="text" placeholder="Ej. Cristalino">
+              </div>
+              <div class="measure-field">
+                <label for="lab-micro-in">Microbiología inicial</label>
+                <input id="lab-micro-in" type="text" placeholder="Ej. Positivo">
+              </div>
+              <div class="measure-field">
+                <label for="lab-micro-out">Microbiología final</label>
+                <input id="lab-micro-out" type="text" placeholder="Ej. Ausente">
+              </div>
+            </div>
+          </div>
+
+          <div class="measure-card">
+            <h3>Litros de agua por día</h3>
+            <div class="liters-grid">
+              <div class="measure-field">
+                <label for="integral-flow">Caudal del sistema (L/min)</label>
+                <input id="integral-flow" type="number" min="0.5" max="20" step="0.1" value="2.5">
+              </div>
+              <div class="measure-field">
+                <label for="integral-hours">Horas de uso al día</label>
+                <input id="integral-hours" type="number" min="1" max="24" step="0.5" value="8">
+              </div>
+              <div class="measure-field">
+                <label for="integral-lines">Líneas del sistema</label>
+                <input id="integral-lines" type="number" min="1" max="10" step="1" value="1">
+              </div>
+            </div>
+
+            <div class="measure-checks">
+              <label class="check-option" for="integral-boil">
+                <input id="integral-boil" type="checkbox" checked>
+                <span>Hervir en horno térmico (mín. 1 min; 3 min sobre 2000 m)</span>
+              </label>
+              <label class="check-option" for="integral-chlorine">
+                <input id="integral-chlorine" type="checkbox" checked>
+                <span>Agregar cloro (dosificación Cl₂)</span>
+              </label>
+            </div>
+
+            <div class="kpi-grid kpi-grid-4">
+              <div class="kpi-box">
+                <span class="kpi-label">Litros por día</span>
+                <strong class="kpi-value" id="kpi-liters-day">1.200 L</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Litros por mes</span>
+                <strong class="kpi-value" id="kpi-liters-month">36.000 L</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Personas con 3 L/día</span>
+                <strong class="kpi-value" id="kpi-people">400</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Uso del agua</span>
+                <strong class="kpi-value kpi-status" id="kpi-water-use">Para beber, con control</strong>
+              </div>
+            </div>
+            <p class="measure-footnote">Mide el caudal real a la salida del sistema. Si disminuye, revisa y limpia los medios filtrantes.</p>
+          </div>
+
+          <div class="measure-card">
+            <h3>Costos (Bs)</h3>
+            <div class="costs-grid-6">
+              <div class="measure-field">
+                <label for="cost-cotton">Algodón</label>
+                <input id="cost-cotton" type="number" min="0" step="1" value="35">
+              </div>
+              <div class="measure-field">
+                <label for="cost-carbon">Carbón activado</label>
+                <input id="cost-carbon" type="number" min="0" step="1" value="120">
+              </div>
+              <div class="measure-field">
+                <label for="cost-sand">Arena</label>
+                <input id="cost-sand" type="number" min="0" step="1" value="45">
+              </div>
+              <div class="measure-field">
+                <label for="cost-coco">Fibra de coco</label>
+                <input id="cost-coco" type="number" min="0" step="1" value="60">
+              </div>
+              <div class="measure-field">
+                <label for="cost-gravel">Grava / piedra</label>
+                <input id="cost-gravel" type="number" min="0" step="1" value="40">
+              </div>
+              <div class="measure-field">
+                <label for="cost-tanks">Tanques y tuberías</label>
+                <input id="cost-tanks" type="number" min="0" step="1" value="650">
+              </div>
+              <div class="measure-field">
+                <label for="cost-thermal">Horno y enfriador</label>
+                <input id="cost-thermal" type="number" min="0" step="1" value="850">
+              </div>
+              <div class="measure-field">
+                <label for="cost-labor">Mano de obra</label>
+                <input id="cost-labor" type="number" min="0" step="1" value="300">
+              </div>
+            </div>
+
+            <div class="costs-grid-2">
+              <div class="measure-field">
+                <label for="cost-monthly-refill">Reposición mensual (carbón, algodón, coco)</label>
+                <input id="cost-monthly-refill" type="number" min="0" step="1" value="85">
+              </div>
+              <div class="measure-field">
+                <label for="cost-electricity">Energía eléctrica (mensual)</label>
+                <input id="cost-electricity" type="number" min="0" step="1" value="45">
+              </div>
+              <div class="measure-field">
+                <label for="cost-chlorine-dose">Dosis de cloro (mensual)</label>
+                <input id="cost-chlorine-dose" type="number" min="0" step="1" value="20">
+              </div>
+              <div class="measure-field">
+                <label for="cost-years">Años para recuperar la inversión</label>
+                <input id="cost-years" type="number" min="0.5" max="20" step="0.5" value="3">
+              </div>
+            </div>
+
+            <div class="kpi-grid kpi-grid-3">
+              <div class="kpi-box">
+                <span class="kpi-label">Inversión inicial</span>
+                <strong class="kpi-value" id="kpi-initial-invest">Bs 2.100</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Costo mensual</span>
+                <strong class="kpi-value" id="kpi-monthly-cost">Bs 208,3</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Costo por litro</span>
+                <strong class="kpi-value" id="kpi-cost-liter">Bs 0,006</strong>
+              </div>
+            </div>
+            <p class="measure-footnote">Costos estimados del sistema integral, de ejemplo y editables. Cámbialos por precios reales.</p>
+          </div>
+
+          <div class="pillars-block">
+            <p class="pillars-lead">La tecnología debe resolver un problema, no ser solo decoración.</p>
+            <div class="pillars-grid">
+              <article class="pillar-pill">
+                <h4>ENERGÍA</h4>
+                <p>Bombeo solar o gravedad</p>
+              </article>
+              <article class="pillar-pill">
+                <h4>CONTROL</h4>
+                <p>Sensores y alertas</p>
+              </article>
+              <article class="pillar-pill">
+                <h4>MATERIALES</h4>
+                <p>Cartuchos intercambiables</p>
+              </article>
+              <article class="pillar-pill">
+                <h4>CIRCULARIDAD</h4>
+                <p>Recirculación y reúso</p>
+              </article>
+              <article class="pillar-pill">
+                <h4>ECONOMÍA</h4>
+                <p>Costo por litro y ahorro</p>
+              </article>
+              <article class="pillar-pill">
+                <h4>SEGURIDAD</h4>
+                <p>Control de calidad y límites</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="simulator industrial-simulator" id="industrial-simulator" aria-labelledby="industrial-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PLANTA DE TRATAMIENTO INDUSTRIAL</p>
+            <h2 id="industrial-title">Planta industrial de purificación de agua</h2>
+          </div>
+          <div class="integral-header-controls">
+            <div class="integral-action-bar">
+              <button class="button button-primary" id="industrial-start-button" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
+                Iniciar simulación
+              </button>
+              <button class="button button-secondary" id="industrial-reset-button" type="button" disabled>Reiniciar</button>
+            </div>
+            <div class="system-status" id="industrial-status" role="status">
+              <span class="status-indicator"></span>
+              <span id="industrial-status-text">Listo para iniciar</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="process-area integral-process-area">
+          <div class="process-topline">
+            <div>
+              <span class="process-kicker">PLANTA INDUSTRIAL DE PURIFICACIÓN 3D</span>
+              <p id="industrial-process-message">Inicia para seguir el tratamiento industrial desde la captación hasta la red potable.</p>
+            </div>
+            <span class="stage-counter" id="industrial-stage-counter">0 <span>/ 10 etapas</span></span>
+          </div>
+
+          <div class="machine-scroll">
+            <div class="process-track industrial-track" id="industrial-process-track" aria-label="Planta industrial de purificación en 3D">
+              <div class="diagram-stage-wrap industrial-stage-wrap" id="industrial-stage-wrap">
+                <div class="water-3d-canvas" id="industrial-3d-canvas" role="img" aria-label="Modelo 3D interactivo de la planta industrial de purificación de agua"></div>
+                <div class="diagram-labels" id="industrial-labels" aria-hidden="true"></div>
+                <div class="diagram-hud">
+                  <span class="hud-badge">3D interactivo · Arrastra para rotar · Zoom con rueda</span>
+                  <div class="hud-actions">
+                    <button type="button" class="hud-btn" id="industrial-btn-reset" title="Volver a vista general">Vista general</button>
+                    <button type="button" class="hud-btn" id="industrial-btn-autofocus" aria-pressed="false" title="Seguir etapa activa en 3D">Auto-enfoque</button>
+                    <button type="button" class="hud-btn is-on" id="industrial-btn-labels" aria-pressed="true" title="Mostrar u ocultar etiquetas">Etiquetas</button>
+                  </div>
+                </div>
+                <svg class="pipe-network" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                  <path class="water-flow industrial-water-flow" pathLength="1000" d="M0 5H1000"/>
+                </svg>
+              </div>
+
+              <div class="stages-strip industrial-stages-strip">
+                <article class="stage industrial-stage" data-stage="0" role="button" tabindex="0" title="Enfocar Río y lluvia en 3D">
+                  <span class="stage-number">01</span>
+                  <h3>Río y lluvia</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="1" role="button" tabindex="0" title="Enfocar Grava y arena en 3D">
+                  <span class="stage-number">02</span>
+                  <h3>Grava y arena</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="2" role="button" tabindex="0" title="Enfocar Fibra de coco en 3D">
+                  <span class="stage-number">03</span>
+                  <h3>Fibra de coco</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="3" role="button" tabindex="0" title="Enfocar Carbón y algodón en 3D">
+                  <span class="stage-number">04</span>
+                  <h3>Carbón y algodón</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="4" role="button" tabindex="0" title="Enfocar Cloración en 3D">
+                  <span class="stage-number">05</span>
+                  <h3>Cloración</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="5" role="button" tabindex="0" title="Enfocar Horno térmico en 3D">
+                  <span class="stage-number">06</span>
+                  <h3>Horno térmico</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="6" role="button" tabindex="0" title="Enfocar Enfriamiento en 3D">
+                  <span class="stage-number">07</span>
+                  <h3>Enfriamiento</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="7" role="button" tabindex="0" title="Enfocar Almacenamiento en 3D">
+                  <span class="stage-number">08</span>
+                  <h3>Almacenamiento</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="8" role="button" tabindex="0" title="Enfocar Control y monitoreo en 3D">
+                  <span class="stage-number">09</span>
+                  <h3>Control SCADA</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+                <article class="stage industrial-stage" data-stage="9" role="button" tabindex="0" title="Enfocar Distribución potable en 3D">
+                  <span class="stage-number">10</span>
+                  <h3>Distribución</h3>
+                  <span class="stage-state">Pendiente</span>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="process-footer">
+            <div class="progress-label"><span>Progreso del recorrido</span><span id="industrial-progress-value">0%</span></div>
+            <div class="progress-track industrial-progress-track" role="progressbar" aria-label="Progreso de la simulación industrial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="industrial-progress-bar"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="integral-measurements" aria-label="Mediciones, producción y costos de la planta industrial">
+          <div class="measure-card">
+            <h3>Registro de pruebas de laboratorio</h3>
+            <div class="lab-grid">
+              <div class="measure-field">
+                <label for="ind-lab-turbidity-in">Turbidez inicial (NTU)</label>
+                <input id="ind-lab-turbidity-in" type="number" min="0" step="0.1" value="45" placeholder="Ej. 45">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-turbidity-out">Turbidez final (NTU)</label>
+                <input id="ind-lab-turbidity-out" type="number" min="0" step="0.1" placeholder="Ej. 0.5">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-ph-in">pH inicial</label>
+                <input id="ind-lab-ph-in" type="number" min="0" max="14" step="0.1" placeholder="Ej. 6.7">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-ph-out">pH final</label>
+                <input id="ind-lab-ph-out" type="number" min="0" max="14" step="0.1" placeholder="Ej. 7.1">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-cond-in">Conductividad inicial (µS/cm)</label>
+                <input id="ind-lab-cond-in" type="number" min="0" step="1" placeholder="Ej. 480">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-cond-out">Conductividad final (µS/cm)</label>
+                <input id="ind-lab-cond-out" type="number" min="0" step="1" placeholder="Ej. 240">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-color-in">Color inicial</label>
+                <input id="ind-lab-color-in" type="text" placeholder="Ej. Turbio">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-color-out">Color final</label>
+                <input id="ind-lab-color-out" type="text" placeholder="Ej. Cristalino">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-micro-in">Microbiología inicial</label>
+                <input id="ind-lab-micro-in" type="text" placeholder="Ej. Positivo">
+              </div>
+              <div class="measure-field">
+                <label for="ind-lab-micro-out">Microbiología final</label>
+                <input id="ind-lab-micro-out" type="text" placeholder="Ej. Ausente">
+              </div>
+            </div>
+          </div>
+
+          <div class="measure-card">
+            <h3>Litros de agua por día</h3>
+            <div class="liters-grid">
+              <div class="measure-field">
+                <label for="industrial-flow">Caudal de planta (L/min)</label>
+                <input id="industrial-flow" type="number" min="1" max="500" step="1" value="25">
+              </div>
+              <div class="measure-field">
+                <label for="industrial-hours">Horas de operación al día</label>
+                <input id="industrial-hours" type="number" min="1" max="24" step="0.5" value="12">
+              </div>
+              <div class="measure-field">
+                <label for="industrial-lines">Líneas de proceso</label>
+                <input id="industrial-lines" type="number" min="1" max="20" step="1" value="2">
+              </div>
+            </div>
+
+            <div class="measure-checks">
+              <label class="check-option" for="industrial-boil">
+                <input id="industrial-boil" type="checkbox" checked>
+                <span>Ebullición en horno térmico (mín. 1 min; 3 min sobre 2000 m)</span>
+              </label>
+              <label class="check-option" for="industrial-chlorine">
+                <input id="industrial-chlorine" type="checkbox" checked>
+                <span>Dosificación de cloro (Cl₂)</span>
+              </label>
+            </div>
+
+            <div class="kpi-grid kpi-grid-4">
+              <div class="kpi-box">
+                <span class="kpi-label">Litros por día</span>
+                <strong class="kpi-value" id="ind-kpi-liters-day">36.000 L</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Litros por mes</span>
+                <strong class="kpi-value" id="ind-kpi-liters-month">1.080.000 L</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Personas con 3 L/día</span>
+                <strong class="kpi-value" id="ind-kpi-people">12.000</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Uso del agua</span>
+                <strong class="kpi-value kpi-status" id="ind-kpi-water-use">Para beber, con control</strong>
+              </div>
+            </div>
+            <p class="measure-footnote">Controla el caudal y sensores en la sala SCADA. Si cae la presión, programa lavado de medios filtrantes.</p>
+          </div>
+
+          <div class="measure-card">
+            <h3>Costos (Bs)</h3>
+            <div class="costs-grid-6">
+              <div class="measure-field">
+                <label for="ind-cost-cotton">Algodón</label>
+                <input id="ind-cost-cotton" type="number" min="0" step="1" value="450">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-carbon">Carbón activado</label>
+                <input id="ind-cost-carbon" type="number" min="0" step="1" value="1800">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-sand">Arena</label>
+                <input id="ind-cost-sand" type="number" min="0" step="1" value="650">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-coco">Fibra de coco</label>
+                <input id="ind-cost-coco" type="number" min="0" step="1" value="900">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-gravel">Grava / piedra</label>
+                <input id="ind-cost-gravel" type="number" min="0" step="1" value="550">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-tanks">Tanques y tuberías</label>
+                <input id="ind-cost-tanks" type="number" min="0" step="1" value="18500">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-thermal">Horno y enfriador</label>
+                <input id="ind-cost-thermal" type="number" min="0" step="1" value="22000">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-labor">Sala de control y obra</label>
+                <input id="ind-cost-labor" type="number" min="0" step="1" value="14500">
+              </div>
+            </div>
+
+            <div class="costs-grid-2">
+              <div class="measure-field">
+                <label for="ind-cost-monthly-refill">Reposición mensual (carbón, algodón, coco)</label>
+                <input id="ind-cost-monthly-refill" type="number" min="0" step="1" value="1100">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-electricity">Energía eléctrica (mensual)</label>
+                <input id="ind-cost-electricity" type="number" min="0" step="1" value="950">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-chlorine-dose">Dosis de cloro (mensual)</label>
+                <input id="ind-cost-chlorine-dose" type="number" min="0" step="1" value="380">
+              </div>
+              <div class="measure-field">
+                <label for="ind-cost-years">Años para recuperar la inversión</label>
+                <input id="ind-cost-years" type="number" min="0.5" max="30" step="0.5" value="5">
+              </div>
+            </div>
+
+            <div class="kpi-grid kpi-grid-3">
+              <div class="kpi-box">
+                <span class="kpi-label">Inversión inicial</span>
+                <strong class="kpi-value" id="ind-kpi-initial-invest">Bs 118.700</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Costo mensual</span>
+                <strong class="kpi-value" id="ind-kpi-monthly-cost">Bs 6.838,3</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Costo por litro</span>
+                <strong class="kpi-value" id="ind-kpi-cost-liter">Bs 0,006</strong>
+              </div>
+            </div>
+            <p class="measure-footnote">Costos industriales de referencia, editables según capacidad instalada y tarifas locales.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer><span>AGUA CLARA</span><span>Aprender sobre el agua es cuidar de todos.</span></footer>
+  </body>
+</html>
